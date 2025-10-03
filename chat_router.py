@@ -5,8 +5,10 @@ import time
 
 import requests
 from flask import Blueprint, request, jsonify, send_file
-from controller import traerUsuario, obtener_saldos, buscarEmpresasAsociadas, buscarEmpresas, traerEmpresas,traerEmpresa, mercadoCereales, obtenerResumenDeCereales, obtenerFichaDeCereales
-from auth_router import login, generarToken, verificarTelefonoUsuario
+from controller import datosContacto, traerUsuario, obtener_saldos, buscarEmpresasAsociadas, buscarEmpresas, \
+    traerEmpresas, traerEmpresa, mercadoCereales, obtenerResumenDeCereales, obtenerFichaDeCereales, \
+    traerUsuarioDobleFactor
+from auth_utils import verificarTelefonoUsuario
 
 chat_bp = Blueprint('chat', __name__)
 usuarios_autenticados = {}
@@ -16,9 +18,12 @@ selecciones = {}
 @chat_bp.route('/saldo', methods=['POST'])
 def consultar_saldo():
     data = request.get_json()
-    nro_celular = data.get('celular', 0)  # ejemplo: "3815432123"
+    nro_celular =data.get('celular', 0)  # ejemplo: "3815432123"
     moneda = data.get('moneda', "PES")  # ejemplo por default: "PES"
     cuenta = data.get('cuenta', "0")
+    #nro_celular =a
+    #moneda = b
+    #cuenta = c
     if not nro_celular or not moneda:
         return jsonify({"error": "Faltan datos para consultar el saldo de cuenta corriente"}), 400
 
@@ -29,13 +34,11 @@ def consultar_saldo():
     if len(usuarios) > 1:
 
         empresas = buscarEmpresasAsociadas(nro_celular)
-
         return jsonify({"message": empresas})
 
 
 
     else:
-        print("==========================================> "+ nro_celular, moneda, cuenta+ " <==========================================")
         return jsonify({"message":  obtener_saldos(nro_celular, moneda, cuenta)})
 
 
@@ -77,11 +80,8 @@ def consultar_resumen_cereales():
     if len(usuarios) > 1:
         empresas = buscarEmpresasAsociadas(nro_celular)
         return jsonify({"message": empresas})
-    else:
-        for usuario in usuarios:
-            cuenta = usuario['cuenta']
 
-        return jsonify({"message":str(obtenerResumenDeCereales(nro_celular, cuenta))})
+    return jsonify({"message":str(obtenerResumenDeCereales(nro_celular))})
 
 
 @chat_bp.route('/mercado-cereales', methods=['POST'])
@@ -115,13 +115,19 @@ def generar_pdf_ficha():
         cereal = data.get('cereal')
         clase = data.get('clase')
         cosecha = data.get('cosecha')
-        tipo = data.get('tipo', '0')  # por defecto si no viene
+        cereal_codigo = data.get('cerealCodigo')
+        tipo = data.get('tipo', '0')
+
+
+
+        logging.info("ESTO VIENE: "+data)
+
 
         url="https://dev.kernelinformatica.com.ar/reportes/generarReportePdf"
         payload = {
             "coope": coope,
             "cuenta": cuenta,
-            "cereal": cereal,
+            "cereal": cereal_codigo,
             "clase": clase,
             "cosecha": cosecha,
             "tipo": tipo,
@@ -132,6 +138,7 @@ def generar_pdf_ficha():
 
         if response.status_code != 200:
             return jsonify({ "error": "No se pudo generar el PDF." }), 500
+
 
         temp_path = f"./pdfs/{cuenta}-ficha-cereales-temp.pdf"
 
@@ -256,23 +263,21 @@ def setEmpresa():
 def verificarUsuarioValido():
     data = request.get_json()
     celular =  data.get('celular')
-    usuario = traerUsuario(0, celular)
+    usuario = traerUsuarioDobleFactor("0", celular)
     if usuario is None:
         print("Usuario no encontrado:", celular)
         return jsonify({"error": "Número de celular inválido o el usuario no existe, pongase en contacto con su cooperativa asociada."}), 400
     else:
-        empresa = traerEmpresa( str(usuario[0]))
+        empresa = traerEmpresa( str(usuario["coope"]))
         permiso_chat_bot = empresa[28]
         if permiso_chat_bot == 1:
             if not celular or not usuario:
                 print("Usuario no encontrado o número de celular inválido:", celular)
-                return jsonify({
-                                   "error": "Número de celular inválido o el usuario no existe, pongase en contacto con su cooperativa asociada."}), 400
+                return jsonify({"error": "Número de celular inválido o el usuario no existe, pongase en contacto con su cooperativa asociada."}), 400
             return jsonify({"usuario": usuario}), 200
         else:
             print("Usuario no tiene permiso para usar el chat bot:", celular)
-            return jsonify({
-                               "error": "El usuario no tiene permiso para usar el chat bot, pongase en contacto con su cooperativa asociada, para habilitar el servicio."}), 403
+            return jsonify({"error": "El usuario no tiene permiso para usar el chat bot, pongase en contacto con su cooperativa asociada, para habilitar el servicio."}), 403
 
 
 @chat_bp.route('/get-empresas', methods=['POST'])
@@ -314,6 +319,28 @@ def getEmpresa():
         return jsonify({"error": "Código inválido"}), 404
 
     return jsonify({"message": empresa})
+
+
+@chat_bp.route('/obtener-datos-contacto', methods=['POST'])
+def obtener_datos_contacto():
+    data = request.get_json()
+    nro_celular = data.get('celular', 0)
+    cuenta = data.get("cuenta", "0")
+
+    if not nro_celular:
+        return jsonify({"Error": "Faltan datos para consultar"}), 400
+
+    usuarios = traerUsuarioDobleFactor(cuenta, nro_celular)
+
+    if len(usuarios) > 1:
+        return jsonify(datosContacto(nro_celular, cuenta))
+    else:
+        for usuario in usuarios:
+            cuenta = usuario['cuenta']
+        return jsonify(datosContacto(nro_celular, cuenta))
+
+
+
 
 
 

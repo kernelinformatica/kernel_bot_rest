@@ -3,13 +3,17 @@ import logging
 from flask import Flask, request, jsonify, Blueprint
 from flask_cors import CORS
 from auth_router import auth_bp, dummy, login
-from chat_router import chat_bp, enviarMensajes, traerInstancias
+from chat_bot_kernel.auth_router import logout, registrarUsuario
+from chat_router import chat_bp
 from conn.GestAgroConnection import GestAgroConnection as GestAgroConnection
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 app = Flask(__name__)
+logging.basicConfig(
+    level=logging.DEBUG,
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
 
-
-class AppChatBox(GestAgroConnection):
+class AppChatBot(GestAgroConnection):
         def __init__(self):
             super().__init__()
             self.app = Flask(__name__)
@@ -22,9 +26,9 @@ class AppChatBox(GestAgroConnection):
 
 
     # **🚀 Ejecutar el servidor Flask**
-
+"""
 if __name__ == "__main__":
-     chatBox = AppChatBox()
+     chatBox = AppChatBot()
      try:
        with chatBox.app.app_context():
              chatBox.run(debug=True, port=5070)
@@ -33,29 +37,21 @@ if __name__ == "__main__":
        logging.error(f"Error al iniciar el servicio: {e}")
 
 """
+
 if __name__ == "__main__":
-    chatbox = AppChatBox()
+    chatbox = AppChatBot()
     try:
         with chatbox.app.test_request_context():
             try:
-
                 # Simulación de un token, deberías obtenerlo de tu sistema de autenticación real
                 token = "$2b$10$2wTqVeOsDBPcgOi.XuwzJ.KOB80.fb./JJIsvuYE/z/SZOs64gjMG"
 
-                #solicito saldo, suponiendo que el token es válido y que ya se logueo previantemente desde el whats up
-                #saldo = obtener_saldo("1100302", "PES", token)
-                #logging.info(f"Saldo obtenido: {saldo}")
-
-                #login
-                #login = login("1100302", "dario")
-                #logging.info(login)
-
-                #ENVIA MENSAJE
-                mensaje = traerInstancias()
-                logging.info(f"traerInstancias : {mensaje}")
+                datos = registrarUsuario()
+                #datos = registrarUsuario( "2905059", "3498405614", '268405475127423', "29")
+                logging.info(str(datos))
 
             except Exception as e:
                 logging.error(f"Error al ejecutar el metodo: {e}")
     except Exception as e:
         logging.error(f"Error general: {e}")
-"""
+

@@ -2,13 +2,13 @@ import os
 from datetime import datetime, timedelta
 
 
-from flask import jsonify, logging
+import logging
 
 from utils.emoji_lib import get_emoji
 from datetime import datetime
 from conn.GestAgroConnection import GestAgroConnection as GestAgroConnection
 from conn.WebConnection import WebConnection as WebConnection
-from  auth_router import verificarToken
+from auth_utils import verificarToken, traerUsuarioDobleFactor
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -19,40 +19,53 @@ msg_instrucciones = f"\nPara descargar en formato PDF la ficha de cereal clase y
 
 
 def obtener_saldos(nroCelular, moneda="PES", cuenta="0"):
-    if str(cuenta) == "0" or str(cuenta) == "" :
-        usuario = traerUsuario(0, nroCelular)
-
+    usuario = traerUsuarioDobleFactor("0", nroCelular)
+    nombre = usuario["nombre"] if usuario else ""
+    nroInternoSn = "N"
+    telefono = usuario["telefono"]
+    if len(str(nroCelular)) > 10 and (telefono == '0' or telefono == '' or telefono is None):
+        nroInternoSn = "S"
     else:
-        usuario = traerUsuario(cuenta, 0)
+        nroCelular = telefono
 
-    nombre = usuario[3] if usuario else ""
     print("OBTENER SALDOS: ", nroCelular, moneda, cuenta, nombre)
-    coope = usuario[0]
-    empresa = traerEmpresa(coope)
+    empresa = traerEmpresa(usuario["coope"])
     nombre_empresa = empresa[5] if empresa else "Empresa no encontrada"
     conn = GestAgroConnection().conn
     cursor = conn.cursor()
+
+
     if str(moneda) == "PES":
         # si cuenta es mayor a 0, se busca por cuenta
-        if str(cuenta) != "0":
-            cursor.execute("SELECT saldo, saldoGral, saldoDif, ultActualizacion,  cuenta, nombre, coope FROM usuarios WHERE cuenta = %s", (cuenta,))
+        if nroInternoSn == "S":
+            cursor.execute("SELECT saldo, saldoGral, saldoDif, ultActualizacion,  cuenta, nombre, coope FROM usuarios WHERE  ident_unico_whatsupp = %s",
+                (nroCelular,))
         else:
-            cursor.execute("SELECT saldo, saldoGral, saldoDif, ultActualizacion,  cuenta, nombre, coope FROM usuarios WHERE telefono = %s", (nroCelular,))
+            cursor.execute( "SELECT saldo, saldoGral, saldoDif, ultActualizacion,  cuenta, nombre, coope FROM usuarios WHERE  telefono = %s",
+                (nroCelular,))
+
     elif str(moneda) == "USD":
-        if str(cuenta) != "0":
-            cursor.execute("SELECT saldoDolar AS saldo, saldoGralDolar as general, saldoDifDolar as diferido, ultActualizacion, cuenta, nombre, coope FROM usuarios WHERE cuenta = %s", (cuenta,))
+        if nroInternoSn == "S":
+            cursor.execute( "SELECT saldoDolar AS saldo, saldoGralDolar as general, saldoDifDolar as diferido, ultActualizacion, cuenta, nombre, coope FROM usuarios WHERE  ident_unico_whatsupp = %s",
+                (nroCelular,))
         else:
-            cursor.execute("SELECT saldoDolar AS saldo, saldoGralDolar as general, saldoDifDolar as diferido, ultActualizacion, cuenta, nombre, coope FROM usuarios WHERE telefono = %s", (nroCelular,))
+            cursor.execute(
+                "SELECT saldoDolar AS saldo, saldoGralDolar as general, saldoDifDolar as diferido, ultActualizacion, cuenta, nombre, coope FROM usuarios WHERE  telefono = %s",
+                (nroCelular,))
+
     else:
         conn.close()
         return f"emojis('estado', 'error') No se pudo enviar el saldo, debido a un error temporal, inténte nuevamente más tarde."
     resultado = cursor.fetchone()
+    msg_segun_moneda = ""
     if moneda == "PES":
         mon = "$"
         mon_nombre = "Pesos"
+        msg_segun_moneda = "*pesosresumen*"
     elif moneda == "USD":
         mon = "USD"
         mon_nombre = "Dólares"
+        msg_segun_moneda = "*dolarresumen*"
 
     respuesta = (
         f"*{resultado[5]}.*\n"
@@ -63,10 +76,11 @@ def obtener_saldos(nroCelular, moneda="PES", cuenta="0"):
         f"General:     *{mon} {resultado[1]:,.2f}*\n\n"
         f"Saldos al {str(resultado[3])}\n\n"
         f"(S.E.U.O)\n\n"
-        f"Envíe el comando: *pesosresumen* o escriba el codigo de comando '9' para descargar el resumen de cuenta corriente.\n\n"
+        f"Envíe el comando: "+str(msg_segun_moneda)+" para descargar el resumen en formato *PDF*.\n\n"
     )
 
     respuesta += f"*{nombre_empresa}* {msg_menu}"
+    print(respuesta)
     return respuesta
 
 def obtenerFichaDeCereales(nroCelular,  cereal="", clase="0", cosecha=""):
@@ -74,10 +88,10 @@ def obtenerFichaDeCereales(nroCelular,  cereal="", clase="0", cosecha=""):
     conn = GestAgroConnection().conn
     cursor = conn.cursor()
     # traigo la información del usuario
-    usuario = traerUsuario(0, nroCelular)
-    nombre = usuario[3] if usuario else ""
-    coope = usuario[0]
-    cuenta = usuario[1] if usuario else "0"
+    usuario = traerUsuarioDobleFactor("0", nroCelular)
+    nombre = usuario["nombre"] if usuario else ""
+    coope = usuario["coope"]
+    cuenta = usuario["cuenta"] if usuario else "0"
     empresa = traerEmpresa(coope)
 
     nombre_empresa = empresa[5] if empresa else "Empresa no encontrada"
@@ -112,11 +126,11 @@ def buscarCodigoCereal(cereal_input):
     resultado = cursor.fetchone()
     return resultado[0] if resultado else None
 
-
-def obtenerResumenDeCereales(nroCelular, cuenta="0"):
-    usuario = traerUsuario(cuenta, 0)
-    nombre = usuario[3] if usuario else ""
-    coope = usuario[0]
+def obtenerResumenDeCereales(nroCelular):
+    usuario = traerUsuarioDobleFactor("0", nroCelular)
+    nombre = usuario["nombre"] if usuario else ""
+    coope = usuario["coope"]
+    cuenta = usuario["cuenta"]
     empresa = traerEmpresa(coope)
     nombre_empresa = empresa[5] if empresa else "Empresa no encontrada"
 
@@ -130,12 +144,13 @@ def obtenerResumenDeCereales(nroCelular, cuenta="0"):
             clase_descri AS clase,  
             kilos1,  
             kilos2,  
-            SUM(kilos1 + kilos2) AS saldo 
+            SUM(kilos1 + kilos2) AS saldo ,
+            cereal_codigo as codigo_cereal 
         FROM resu_cereal 
-        WHERE cuenta = %s AND (kilos1 + kilos2) <> 0 
+        WHERE cuenta = %s AND (kilos1 + kilos2) <> 0  and coope = %s
         GROUP BY cereal_descri, cosecha, clase_codigo, clase_descri, kilos1, kilos2 
         ORDER BY orden DESC;
-    """, (cuenta,))
+    """, (cuenta,coope))
 
     resultado = cursor.fetchall()
 
@@ -143,6 +158,7 @@ def obtenerResumenDeCereales(nroCelular, cuenta="0"):
     for fila in resultado:
         resumen.append({
             "cereal": fila[0],
+            "cereal_codigo": float(fila[7]),
             "cosecha": fila[1],
             "clase_codigo": fila[2],
             "clase": fila[3],
@@ -158,41 +174,11 @@ def obtenerResumenDeCereales(nroCelular, cuenta="0"):
         "empresa": nombre_empresa
     }
 
-
+    logging.info(datos)
     return datos
 
 
 
-
-"""def obtenerResumenDeCereales(nroCelular, cuenta="0"):
-
-    # traigo la información del usuario
-    usuario = traerUsuario(cuenta, 0)
-    nombre = usuario[3] if usuario else ""
-    coope = usuario[0]
-    empresa = traerEmpresa(coope)
-    nombre_empresa = empresa[5] if empresa else "Empresa no encontrada"
-
-    conn = GestAgroConnection().conn
-    cursor = conn.cursor()
-    cursor.execute("SELECT cereal_descri AS cereal, cosecha,  clase_codigo,   clase_descri AS clase,  kilos1,  kilos2,  SUM(kilos1 + kilos2) AS saldo FROM   resu_cereal WHERE   cuenta = %s AND (kilos1 + kilos2) <> 0 GROUP BY   cereal_descri, cosecha, clase_codigo, clase_descri, kilos1, kilos2 ORDER BY   orden DESC;",
-        (cuenta,))
-    resultado = cursor.fetchall()
-    respuesta = f"*{nombre}*\nCuenta: {cuenta}\n\n*Este es su resumen de cereales*\n\n"
-    for i, fila in enumerate(resultado, 1):
-        cereal = fila[0]
-        cosecha = fila[1]
-        clase = fila[3]
-        clase_codigo = fila[2]
-        kilos1 = fila[4]
-        kilos2 = fila[5]
-        saldo = fila[6]
-
-        respuesta += f"*{cereal}* - {clase} (Cod: {clase_codigo}) - {cosecha}: *{saldo:,.2f}*\n\n"
-
-    respuesta += f"{msg_instrucciones}"
-    respuesta += f"\n(S.E.U.O)\n\n{nombre_empresa} {msg_menu}"
-    return respuesta"""
 
 
 def obtener_saldo_con_verificacion_token(cuenta, moneda="PES", token=""):
@@ -296,6 +282,8 @@ def traerEmpresas(celular, coope=0):
 
     return resultados
 
+
+
 def traerUsuario(cuenta="0", nroCelular = 0):
 
     conn = GestAgroConnection().conn
@@ -311,6 +299,35 @@ def traerUsuario(cuenta="0", nroCelular = 0):
     conn.close()
     return resultados
 
+
+def datosContacto(nroCelular=0, cuenta="0"):
+    conn = GestAgroConnection().conn
+    cursor = conn.cursor()
+    usuario = traerUsuarioDobleFactor("0", nroCelular)
+
+
+    if usuario is None:
+        print(f"Usuario no encontrado. Teléfono: {nroCelular}, Cuenta: {cuenta}")
+        return {"error": "Usuario no encontrado. Teléfono: "+str(nroCelular)+", Cuenta: "+str(cuenta)+""}
+
+    coope = usuario["coope"]
+    if len(str(nroCelular)) > 11:
+        nroCelular = usuario["ident_unico_whatsupp"]
+    query = f"SELECT datos_contacto  FROM coope WHERE coope = %s"
+    cursor.execute(query, (str(coope),))
+    resultados = cursor.fetchall()
+    cursor.close()
+    conn.close()
+
+    # Concatenar todos los datos_contacto en un solo string
+    texto_contacto = '\n'.join([str(r[0]) for r in resultados if r[0]])
+
+
+    datos = {
+        "contacto": texto_contacto if texto_contacto else "No se encontraron datos de contacto"
+    }
+    return datos
+
 def traerEmpresa(coope):
     conn = GestAgroConnection().conn
     cursor = conn.cursor()
@@ -324,149 +341,151 @@ def traerEmpresa(coope):
 # MERCADO DE CERAELES DESDE LA PAGINA WEB DE CADA COOPERATIVA
 
 
-def mercadoCereales(nroCelular, cuenta, tipo="disponible"):
-    usuario = traerUsuario(cuenta)
-    nombre = usuario[3] if usuario else ""
-    coope = usuario[0]
+def mercadoCereales_2(nroCelular, cuenta="0", tipo="disponible"):
+    usuario = traerUsuarioDobleFactor(cuenta, nroCelular)
+    nombre = usuario["nombre"] if usuario else ""
+    coope = usuario["coope"]
     empresa = traerEmpresa(coope)
     nombre_empresa = empresa[5] if empresa else "Empresa no encontrada"
 
     conn = WebConnection().conn
     cursor = conn.cursor()
-    sql = ""
-    if tipo not in ["disponible", "futuro"]:
-        return f"🛑 Tipo de mercado no válido. Use 'disponible' o 'futuro'."
+
+    hoy = datetime.today().date()
+    hace_3_dias = hoy - timedelta(days=3)
+
+    if tipo == "disponible":
+        sql = (
+            "SELECT prod.producto_nombre, m.precio, m.condicion, m.variacion_dia_anterior, p.nombre AS puerto_nombre, "
+            "m.observaciones, m.fecha_cierre, m.id_producto AS id_producto "
+            "FROM mercados_disponible_rosario m "
+            "JOIN productos prod ON prod.id_producto = m.id_producto "
+            "JOIN puertos p ON p.id_puerto = m.id_puerto "
+            "WHERE m.coope = %s AND m.fecha_cierre BETWEEN %s AND %s"
+        )
+    elif tipo == "futuro":
+        sql = (
+            "SELECT prod.producto_nombre, mf.precio, mf.condicion, mf.variacion_dia_anterior, "
+            "mf.periodo, mf.observaciones, mf.fecha_cierre, mf.id_producto as id_producto "
+            "FROM mercados_futuros_rosario mf "
+            "JOIN productos prod ON prod.id_producto = mf.id_producto "
+            "WHERE mf.coope = %s AND mf.fecha_cierre BETWEEN %s AND %s"
+        )
     else:
-         if tipo == "disponible":
-             sql = (
-                 "SELECT prod.producto_nombre, m.precio, m.condicion, m.variacion_dia_anterior, p.nombre AS puerto_nombre, "
-                 "m.observaciones, m.fecha_cierre, m.id_producto AS id_producto "
-                 "FROM mercados_disponible_rosario m "
-                 "JOIN productos prod ON prod.id_producto = m.id_producto "
-                 "JOIN puertos p ON p.id_puerto = m.id_puerto "
-                 "WHERE m.coope = %s "
-                 "AND m.fecha_cierre = ("
-                 "SELECT MAX(fecha_cierre) FROM mercados_disponible_rosario WHERE coope = %s AND fecha_cierre <= CURDATE()"
-                 ") "
-                 "AND m.fecha_cierre <= CURDATE()"
-             )
+        return f"🛑 Tipo de mercado no válido. Use 'disponible' o 'futuro'."
 
-         elif tipo =="futuro":
-
-             sql = (
-                 "SELECT prod.producto_nombre, mf.precio, mf.condicion, mf.variacion_dia_anterior, "
-                 "mf.periodo, mf.observaciones, mf.fecha_cierre, mf.id_producto as id_producto "
-                 "FROM mercados_futuros_rosario mf "
-                 "JOIN productos prod ON prod.id_producto = mf.id_producto "
-                 "WHERE mf.coope = %s AND mf.fecha_cierre = ("
-                 "SELECT MAX(fecha_cierre) FROM mercados_futuros_rosario WHERE coope = %s AND fecha_cierre <= CURDATE())"
-             )
-
-
-         else:
-            return f"🛑 Tipo de mercado no válido. Use 'disponible' o 'futuro'."
-
-    cursor.execute(sql, (coope, coope))
+    cursor.execute(sql, (coope, hace_3_dias, hoy))
     resultados = cursor.fetchall()
-
-    fecha_cierre_str = datetime.today().date()   # suponiendo que hay al menos un resultado
-
-    fecha_cierre = datetime.strptime(str(fecha_cierre_str), "%Y-%m-%d").date()
-    hace_5_dias = datetime.today().date() - timedelta(days=5)
-
-    if fecha_cierre < hace_5_dias:
-        return f"⚠️ Aún no se publicaron datos de cereales. Consulte nuevamente más tarde, o contáctese a la administración.\n\n\n*"+str(nombre_empresa)+"*."
-
-    if resultados is None:
-        return f"🛑 No se encontraron datos para el mercado {tipo}."
     cursor.close()
     conn.close()
-    ico = ""
-    variacion = "📊"
-    if resultados:
-        if tipo == "disponible":
-            moneda = "PES"
-            respuesta = f"📈 *MERCADO DISPONIBLE*\n\n"
 
-            for fila in resultados:
-                # Mapeo de iconos por id_producto
-                iconos = {
-                    1: "🌱", 2: "🌻", 3: "🌾", 4: "🌽", 5: "🌾", 6: "🌾", 7: "🌾",
-                    8: "🍯", 9: "🍚", 10: "🍵", 11: "🌾", 12: "🌾", 13: "🌱", 14: "🌱"
-                }
-                ico = iconos.get(fila[7], "🌾")
-                variacion = "↔️"
-                if float(fila[3]) > 0:
-                    variacion = "⬆️"
-                elif float(fila[3]) < 0:
-                    variacion = "⬇️"
+    if not resultados:
+        return f"⚠️ No hay cotizaciones recientes (últimos 3 días). Consulte nuevamente más tarde.\n\n*{nombre_empresa}*"
 
-                precio_formateado = "{:,.2f}".format(float(fila[1]))
-                nombre_producto = fila[0].strip()
+    # El resto del código se mantiene igual, usando `resultados` ya filtrados
+    # Podés seguir con el armado de respuesta como lo tenías
 
-                # Ajusta los anchos según lo que necesites
-                respuesta += f"{ico} {nombre_producto.ljust(12)} {precio_formateado.rjust(12)} {str(fila[4]).ljust(10)}\n"
+    # Ejemplo de encabezado:
+    respuesta = f"📈 *MERCADO {tipo.upper()}*\n\n"
+    # ... (loop de armado de respuesta)
+    # ... (formateo de fecha y cierre)
+    # ... (msg_menu y return)
 
-            respuesta += "\n(S.E.U.O)\n"
-            respuesta += f"\nFecha de cierre: {fila[6].strftime('%d/%m/%Y')}\n\n*{nombre_empresa}*"
-            respuesta += msg_menu
-            return respuesta
+    return respuesta
 
+def mercadoCereales(nroCelular, cuenta="0", tipo="disponible"):
+    usuario = traerUsuarioDobleFactor(cuenta, nroCelular)
+    nombre = usuario["nombre"] if usuario else ""
+    coope = usuario["coope"]
+    empresa = traerEmpresa(coope)
+    nombre_empresa = empresa[5] if empresa else "Empresa no encontrada"
 
+    conn = WebConnection().conn
+    cursor = conn.cursor()
 
-        elif tipo == "futuro":
-            moneda = "USD"
-            respuesta = f"📈 *MERCADO FUTURO*\n\n"
-            for fila in resultados:
-                if fila[7] == 1:
-                    ico = "🌱 "
-                elif fila[7] == 2:
-                    ico = "🌻"
-                elif fila[7] == 3:
-                    ico = "🌾"
-                elif fila[7] == 4:
-                    ico = "🌽"
-                elif fila[7] == 5:
-                    ico = "🌾"
-                elif fila[7] == 6:
-                    ico = "🌾"
-                elif fila[7] == 7:
-                    ico = "🌾 "
-                elif fila[7] == 8:
-                    ico = "🍯"
-                elif fila[7] == 9:
-                    ico = "🍚"
-                elif fila[7] == 10:
-                    ico = "🍵"
-                elif fila[7] == 11:
-                    ico = "🌾"
-                elif fila[7] == 12:
-                    ico = "🌾"
-                elif fila[7] == 13:
-                    ico = "🌱"
-                elif fila[7] == 14:
-                    ico = "🌱"
-                else:
-                    ico = "🌾"
+    hoy = datetime.today().date()
+    hace_3_dias = hoy - timedelta(days=3)
 
-                if float(fila[2]) > 0:
-                    variacion = "⬆️"
-                elif float(fila[2]) < 0:
-                    variacion = "⬇️"
-                else:
-                    variacion = "↔️"
-
-                precio = float(fila[1])
-                precio_formateado = "{:,.2f}".format(precio)
-                nombre_producto = fila[0].strip()
-
-                respuesta += f"{ico:<2} {nombre_producto:<10} {precio_formateado:>10} {str(fila[4]):>10} {variacion:>10}\n"
-            respuesta += "\n(S.E.U.O)\n"
-            respuesta += f"\nFecha de cierre: {fila[6].strftime('%d/%m/%Y')}\n\n*" + nombre_empresa + "*"
-            respuesta += msg_menu
-            return respuesta
+    # Obtener la última fecha publicada para esa cooperativa
+    if tipo == "disponible":
+        cursor.execute(
+            "SELECT MAX(fecha_cierre) FROM mercados_disponible_rosario WHERE coope = %s AND fecha_cierre <= CURDATE()",
+            (coope,)
+        )
+    elif tipo == "futuro":
+        cursor.execute(
+            "SELECT MAX(fecha_cierre) FROM mercados_futuros_rosario WHERE coope = %s AND fecha_cierre <= CURDATE()",
+            (coope,)
+        )
     else:
-        return "No hay datos disponibles para el mercado de cereales."
+        return f"🛑 Tipo de mercado no válido. Use 'disponible' o 'futuro'."
 
+    fecha_cierre = cursor.fetchone()[0]
 
+    if not fecha_cierre or fecha_cierre < hace_3_dias:
+        cursor.close()
+        conn.close()
+        return f"⚠️ No hay cotizaciones recientes (últimos 3 días). Consulte nuevamente más tarde.\n\n*{nombre_empresa}*"
+
+    # Traer los datos de esa fecha
+    if tipo == "disponible":
+        cursor.execute(
+            "SELECT prod.producto_nombre, m.precio, m.condicion, m.variacion_dia_anterior, p.nombre AS puerto_nombre, "
+            "m.observaciones, m.fecha_cierre, m.id_producto AS id_producto "
+            "FROM mercados_disponible_rosario m "
+            "JOIN productos prod ON prod.id_producto = m.id_producto "
+            "JOIN puertos p ON p.id_puerto = m.id_puerto "
+            "WHERE m.coope = %s AND m.fecha_cierre = %s",
+            (coope, fecha_cierre)
+        )
+    else:
+        cursor.execute(
+            "SELECT prod.producto_nombre, mf.precio, mf.condicion, mf.variacion_dia_anterior, "
+            "mf.periodo, mf.observaciones, mf.fecha_cierre, mf.id_producto as id_producto "
+            "FROM mercados_futuros_rosario mf "
+            "JOIN productos prod ON prod.id_producto = mf.id_producto "
+            "WHERE mf.coope = %s AND mf.fecha_cierre = %s",
+            (coope, fecha_cierre)
+        )
+
+    resultados = cursor.fetchall()
+    cursor.close()
+    conn.close()
+
+    if not resultados:
+        return f"🛑 No se encontraron datos para el mercado {tipo}."
+
+    # Armado de respuesta
+    respuesta = f"📈 *MERCADO {tipo.upper()}*\n\n"
+    iconos = {
+        1: "🌱", 2: "🌻", 3: "🌾", 4: "🌽", 5: "🌾", 6: "🌾", 7: "🌾",
+        8: "🍯", 9: "🍚", 10: "🍵", 11: "🌾", 12: "🌾", 13: "🌱", 14: "🌱"
+    }
+
+    for fila in resultados:
+        ico = iconos.get(fila[7], "🌾")
+        variacion = "↔️"
+        if tipo == "disponible":
+            if float(fila[3]) > 0:
+                variacion = "⬆️"
+            elif float(fila[3]) < 0:
+                variacion = "⬇️"
+            precio = float(fila[1])
+            precio_formateado = "{:,.2f}".format(precio)
+            nombre_producto = fila[0].strip()
+            respuesta += f"{ico} {nombre_producto.ljust(12)} {precio_formateado.rjust(12)} {str(fila[4]).ljust(10)}\n"
+        else:
+            if float(fila[2]) > 0:
+                variacion = "⬆️"
+            elif float(fila[2]) < 0:
+                variacion = "⬇️"
+            precio = float(fila[1])
+            precio_formateado = "{:,.2f}".format(precio)
+            nombre_producto = fila[0].strip()
+            respuesta += f"{ico:<2} {nombre_producto:<10} {precio_formateado:>10} {str(fila[4]):>10} {variacion:>10}\n"
+
+    respuesta += "\n(S.E.U.O)\n"
+    respuesta += f"\nFecha de cierre: {fecha_cierre.strftime('%d/%m/%Y')}\n\n*{nombre_empresa}*"
+    respuesta += msg_menu
+    return respuesta
 

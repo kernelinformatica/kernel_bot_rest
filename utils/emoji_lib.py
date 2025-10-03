@@ -7,9 +7,11 @@ emojis = {
         "pendiente": "⏳",
         "error": "❌",
         "advertencia": "⚠️",
+        "user": "👤",
         "bloqueado": "🔒"
     },
     "acciones": {
+        "aguarde": "⏳",
         "enviando": "📤",
         "recibido": "📥",
         "buscando": "🔍",
@@ -17,6 +19,7 @@ emojis = {
         "inicio": "🚀"
     },
     "usuario": {
+        "celular": "📱",
         "usuario": "👤",
         "grupo": "👥",
         "admin": "🛡️",
@@ -24,6 +27,7 @@ emojis = {
         "ok": "👌",
     },
     "documentos": {
+        "horario": "🕒",
         "archivo": "📄",
         "reporte": "📊",
         "carpeta": "🗂️",
@@ -50,6 +54,7 @@ emojis = {
         "eliminar": "🗑️"
     },
     "errores": {
+        "imagen:": "🖼️",
         "error": "❗",
         "error_critico": "🚨",
         "error_conexion": "🌐",
@@ -66,14 +71,38 @@ emojis = {
         "siete": "7️⃣",
         "ocho": "8️⃣",
         "nueve": "9️⃣",
+        "diez": "🔟",
+        "once": "🔢",
         "cero": "0️⃣"
     },
     "general": {
+"no entiendo": "🤷",
+        "mantenimiento": "🛠️",
         "guardar": "💾",
         "cancelar": "❌",
         "confirmar": "✔️",
         "buscar": "🔎",
         "actualizar": "🔃"
+
+
+    },
+    "manos":{
+        "saludo": "👋",
+        "aplauso": "👏",
+        "dedo_arriba": "👍",
+        "dedo_abajo": "👎",
+        "corazon": "❤️",
+        "estrella": "⭐",
+        "fuego": "🔥",
+        "ok": "👌",
+        "cruz": "✖️",
+        "paz": "✌️",
+        "dedo_indice": "☝️",
+        "dedo_corazon": "🖕",
+        "dedo_pulgar": "👍",
+        "dedo_meñique": "🤙",
+        "dedo_anular": "💍",
+
     },
     "mercados": {
         "mercado": "📈",
@@ -91,8 +120,35 @@ emojis = {
         "cebada": "🌾",
         "avena": "🌾",
         "colza": "🌾",
+
     },
+    "emociones": {
+        "tristeza": "😢",
+        "felicidad": "😊",
+        "enfado": "😠",
+        "sorpresa": "😲",
+        "miedo": "😨",
+        "amor": "❤️",
+        "confusion": "😕",
+        "interes": "🤔",
+        "aburrimiento": "😴",
+        "asco": "🤢",
+        "orgullo": "😌",
+        "alivio": "😌",
+        "esperanza": "🌈",
+        "gratitud": "🙏",
+        "ansiedad": "😰",
+        "confianza": "🤝",
+        "admiracion": "😍",
+        "satisfaccion": "😌",
+        "nostalgia": "😢",
+        "frustracion": "😤",
+        "telefono": "📞",
+        "culpa": "😔",
+        },
+
     "flechas": {
+
         "arriba": "⬆️",
         "abajo": "⬇️",
         "izquierda": "⬅️",
@@ -102,18 +158,28 @@ emojis = {
         "igual" : "↔️"
     },
     "variaciones": {
+        "descarga": "📥",
         "aumento": "📈",
         "disminucion": "📉",
         "estable": "📊",
         "volatilidad": "⚡"
     },
     "otros": {
+        "confusion": "❓",
+        "señala arriba": "☝️",
+        "menu": "📋",
+        "volver": "🔙",
+        "boton": "🔘",
+        "estrella": "⭐",
         "robot": "🤖",
+        "chatgpt": "💬",
         "ok_limpio": "🧼",
         "check": "☑️",
         "tip": "✨",
         "error_critico": "🛑",
-        "herramienta": "🧰"
+        "herramienta": "🧰",
+        "pin": "📍",
+
     },
 
 
