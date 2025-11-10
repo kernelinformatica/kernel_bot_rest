@@ -61,6 +61,34 @@ emojis = {
         "error_autenticacion": "🔐",
         "error_permiso": "🚫"
     },
+    "letras":{
+        "a": "🅰️",
+        "b": "🅱️",
+        "c": "🌜",
+        "d": "🌛",
+        "e": "📧",
+        "f": "🎏",
+        "g": "🌀",
+        "h": "♓",
+        "i": "ℹ️",
+        "j": "🎷",
+        "k": "🎋",
+        "l": "👢",
+        "m": "〽️",
+        "n": "🎶",
+        "o": "⭕",
+        "p": "🅿️",
+        "q": "🍳",
+        "r": "🌱",
+        "s": "💲",
+        "t": "🌴",
+        "u": "⛎",
+        "v": "✅",
+        "w": "🔱",
+        "x": "❎",
+        "y": "🍸",
+        "z": "⚡"
+    },
     "numeros": {
         "uno": "1️⃣",
         "dos": "2️⃣",
@@ -74,15 +102,17 @@ emojis = {
         "diez": "🔟",
         "once": "🔢",
         "cero": "0️⃣"
+
     },
     "general": {
-"no entiendo": "🤷",
+        "no entiendo": "🤷",
         "mantenimiento": "🛠️",
         "guardar": "💾",
         "cancelar": "❌",
         "confirmar": "✔️",
         "buscar": "🔎",
         "actualizar": "🔃"
+
 
 
     },

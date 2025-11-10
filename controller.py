@@ -61,11 +61,11 @@ def obtener_saldos(nroCelular, moneda="PES", cuenta="0"):
     if moneda == "PES":
         mon = "$"
         mon_nombre = "Pesos"
-        msg_segun_moneda = "*pesosresumen*"
+        msg_segun_moneda = "*pesosresumen* o el comando *10*"
     elif moneda == "USD":
         mon = "USD"
         mon_nombre = "Dólares"
-        msg_segun_moneda = "*dolarresumen*"
+        msg_segun_moneda = "*dolarresumen* o el comando *11*"
 
     respuesta = (
         f"*{resultado[5]}.*\n"

@@ -9,7 +9,7 @@ from auth_utils import generarToken, validarClienteActivo, verificarUsuarioPorTe
 from conn.GestAgroConnection import GestAgroConnection as GestAgroConnection
 import logging
 load_dotenv()
-
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 auth_bp = Blueprint('/auth', __name__)
 app = Flask(__name__)
 app.config['DEBUG'] = True
@@ -25,6 +25,8 @@ def loginBot():
     data_json = request.get_json()
     cuenta = data_json.get('cuenta') if data_json else None
     clave = data_json.get('clave') if data_json else None
+    #cuenta = "1108126"
+    #clave = "Cmb947"
     conn = GestAgroConnection().conn
     cursor = conn.cursor(dictionary=True)
     cursor.execute("SELECT * FROM usuarios WHERE cuenta = %s", (cuenta,))
@@ -32,6 +34,7 @@ def loginBot():
     conn.close()
     if user:
         clave_md5 = hashlib.md5(clave.encode()).hexdigest()
+
         if clave_md5 == user['clave']:
             data = {
                 "code": "OK",
@@ -58,15 +61,18 @@ def loginBot():
 def logout():
     conn = GestAgroConnection().conn
     cursor = conn.cursor(dictionary=True)
-    data_json = request.get_json()
-    cuenta = data_json.get('cuenta') if data_json else None
-    numero = data_json.get('celular') if data_json else None
+    #data_json = request.get_json()
+    cuenta = 0#data_json.get('cuenta') if data_json else None
+    numero = 3416435556#data_json.get('celular') if data_json else None
     usuario = traerUsuarioDobleFactor(cuenta, numero)
     coope = usuario["coope"] if usuario else None
     cuenta = usuario["cuenta"] if usuario else None
 
     if usuario:
-        cursor.execute("UPDATE usuarios SET telefono = '0' , ident_unico_whatsupp = '0' AND coope = %s AND cuenta = %s AND bot = 1 ", (coope, cuenta))
+        cursor.execute(
+            "UPDATE usuarios SET telefono = '0', ident_unico_whatsupp = '0' WHERE coope = %s AND cuenta = %s AND bot = 1",
+            (coope, cuenta)
+        )
         conn.commit()
         conn.close()
         data = {
@@ -96,10 +102,15 @@ def login(usuario, clave):
     conn = GestAgroConnection().conn
     cursor = conn.cursor(dictionary=True)
     cursor.execute("SELECT * FROM usuarios WHERE cuenta = %s", (usuario,))
+
     user = cursor.fetchone()
+    logging.info(":::: USUARIO ENCONTRADO ::::")
+    logging.info(user)
     conn.close()
     if user:
         clave_md5 = hashlib.md5(clave.encode()).hexdigest()
+        # evaluo los dos hashes
+
         if clave_md5 == user['clave']:
             # me tengo que fijar si hay token vigente si no tengo que generar uno nuevo
             conn = GestAgroConnection().conn
@@ -148,10 +159,15 @@ def login(usuario, clave):
 @auth_bp.route('/registrar-usuario', methods=['POST'])
 def registrarUsuario():
     data_json = request.get_json()
-    numero = data_json.get('numero')
-    numero_interno = data_json.get('numero_interno') if data_json else None
-    cuenta = data_json.get('cuenta') if data_json else None
-    coope = data_json.get('coope') if data_json else None
+    numero = None
+    numero_interno = None
+    cuenta = None
+    coope = None
+    if data_json:
+        numero = data_json.get('numero')
+        numero_interno = data_json.get('numeroInterno')
+        cuenta = data_json.get('cuenta')
+        coope = data_json.get('coope')
     if not cuenta or not coope:
         data = {
             "code": "ERROR",
@@ -176,22 +192,20 @@ def registrarUsuario():
             return jsonify(data), 400
         et="N"
         ei="N"
-        if numero and len(numero) > 0:
+        if numero and len(str(numero)) > 0:
             existePorTelefono = verificarUsuarioPorTelefono(numero, coope)
             if existePorTelefono:
                 et = "S"
                 for usuario in existePorTelefono:
                     logging.info(f"Desvinculando teléfono de usuario: {usuario.get('cuenta', '')}")
                     cursor.execute("UPDATE usuarios SET telefono = '0', ident_unico_whatsupp = '0' WHERE coope = %s AND telefono = %s AND cuenta = %s", (coope, numero, usuario['cuenta']))
-        if numero_interno and len(numero_interno) > 0:
+        if numero_interno and len(str(numero_interno)) > 0:
             existePorIdentificador = verificarUsuarioPorIdentificadorWhatsUp(numero_interno, coope)
             if existePorIdentificador:
                 ei = "S"
                 for usuario in existePorIdentificador:
                     logging.info(f"Desvinculando identificador WhatsApp de usuario: {usuario.get('cuenta', '')}")
                     cursor.execute("UPDATE usuarios SET telefono = '0', ident_unico_whatsupp = '0' WHERE coope = %s AND ident_unico_whatsupp = %s AND cuenta = %s", (coope, numero_interno, usuario['cuenta']))
-
-
         if et == "N" and ei == "N":
             existePorCuenta = verificarUsuarioPorCuenta(cuenta, coope)
             for usuario in existePorCuenta:
