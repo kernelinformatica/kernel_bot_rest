@@ -61,18 +61,21 @@ def loginBot():
 def logout():
     conn = GestAgroConnection().conn
     cursor = conn.cursor(dictionary=True)
-    #data_json = request.get_json()
-    cuenta = 0#data_json.get('cuenta') if data_json else None
-    numero = 3416435556#data_json.get('celular') if data_json else None
+    data_json = request.get_json()
+    cuenta = data_json.get('cuenta') if data_json else None
+    numero = data_json.get('celular') if data_json else None
     usuario = traerUsuarioDobleFactor(cuenta, numero)
     coope = usuario["coope"] if usuario else None
     cuenta = usuario["cuenta"] if usuario else None
 
     if usuario:
+        sql = "UPDATE usuarios SET telefono = '0', ident_unico_whatsupp = '0' WHERE coope = "+str(coope)+" AND cuenta = "+str(cuenta)+" AND bot = '1'"
+
         cursor.execute(
             "UPDATE usuarios SET telefono = '0', ident_unico_whatsupp = '0' WHERE coope = %s AND cuenta = %s AND bot = 1",
             (coope, cuenta)
         )
+        logging.info("SQL DE DESVINCULACION: ", sql)
         conn.commit()
         conn.close()
         data = {
