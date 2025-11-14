@@ -8,3 +8,4 @@ venv/
 # Ignorar archivos temporales
 *.log
 *.tmp
+cd
